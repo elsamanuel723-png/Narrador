@@ -27,6 +27,51 @@ jobs:
         run: |
           sed -i '0,/<activity/s//<activity android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
           grep -n "screenOrientation" android/app/src/main/AndroidManifest.xml || echo "AVISO: nao foi possivel bloquear a orientacao"
+      # Ecrã inteiro como os jogos normais: esconde a barra de estado (bateria,
+      # hora) e os botões de navegação do Android, e usa também a zona do notch.
+      - name: Ecrã inteiro (sem barras do Android)
+        run: |
+          cat > android/app/src/main/java/com/narrador/mente/MainActivity.java << 'EOF'
+          package com.narrador.mente;
+
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.view.Window;
+          import android.view.WindowManager;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              Window w = getWindow();
+              if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                w.setAttributes(lp);
+              }
+              hideBars();
+            }
+
+            @Override
+            public void onWindowFocusChanged(boolean hasFocus) {
+              super.onWindowFocusChanged(hasFocus);
+              if (hasFocus) hideBars();
+            }
+
+            private void hideBars() {
+              Window w = getWindow();
+              WindowCompat.setDecorFitsSystemWindows(w, false);
+              WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+              c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+              c.hide(WindowInsetsCompat.Type.systemBars());
+            }
+          }
+          EOF
+          cat android/app/src/main/java/com/narrador/mente/MainActivity.java | head -5
       - run: cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
