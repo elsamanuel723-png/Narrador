@@ -294,7 +294,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rend
 #menu[data-screen="shop"] .skincard{background:linear-gradient(180deg,#2e2866,#1a1640);border-color:var(--pad-line)}
 #menu[data-screen="shop"] .skincard.equipped{border-color:var(--gold)}
 #menu[data-screen="shop"] .unlockall{background:linear-gradient(180deg,#6b2fd0,#34136e);border-color:#a98bff}
-.skinicon{position:static;inset:auto;width:72px;height:72px;border-radius:12px;background:rgba(0,0,0,.28)}
+.skinicon{position:relative;inset:auto;width:84px;height:84px;border-radius:16px;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.18),rgba(0,0,0,.3));z-index:1;box-shadow:0 0 18px var(--tc,#7b61ff),inset 0 0 0 2px var(--tc,#7b61ff)}
 
 /* ---- Opções / Dificuldade / Idiomas ---- */
 #menu[data-screen="lang"] #btns{grid-template-columns:repeat(6,1fr);max-width:720px;gap:6px}
@@ -372,3 +372,19 @@ body.paused::after{content:"";position:fixed;left:0;right:0;bottom:0;height:var(
 /* Pausa: o menu ocupa o ecrã todo (botões centrados na altura total); o jogo fica no mesmo sítio */
 body.paused #stage{bottom:0}
 body.paused #frame{bottom:var(--strip)}
+
+/* ---- Loja: skins mais vistosas (cor por raridade) ---- */
+#menu[data-screen="shop"] .skincard{--tc:#8fa3c8;position:relative;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--tc) 38%,#1a1640),#14102e 75%);border-color:var(--tc)}
+#menu[data-screen="shop"] .skincard.tier2{--tc:#a56bff}
+#menu[data-screen="shop"] .skincard.tier3{--tc:#37c8ff}
+#menu[data-screen="shop"] .skincard.tier4{--tc:#ffc928}
+#menu[data-screen="shop"] .skincard .top{text-shadow:0 1px 6px var(--tc);letter-spacing:.3px}
+#menu[data-screen="shop"] .skincard .foot{background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 45%,#0a0c1c),#0a0c1c)}
+#menu[data-screen="shop"] .skincard.buyable .foot{color:#fff;animation:skpulse 1.6s ease-in-out infinite}
+#menu[data-screen="shop"] .skincard.equipped{box-shadow:0 0 0 2px var(--gold),0 0 22px rgba(255,201,40,.55)}
+#menu[data-screen="shop"] .skincard.tier4:not(.skinlocked){box-shadow:0 0 16px rgba(255,201,40,.35)}
+#menu[data-screen="shop"] .skincard::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-18deg);animation:skshine 4.5s ease-in-out infinite;pointer-events:none}
+#menu[data-screen="shop"] .skincard.skinlocked::after{display:none}
+@keyframes skshine{0%,60%{left:-60%}100%{left:130%}}
+@keyframes skpulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5)}}
+@media (prefers-reduced-motion:reduce){#menu[data-screen="shop"] .skincard::after,#menu[data-screen="shop"] .skincard.buyable .foot{animation:none}}

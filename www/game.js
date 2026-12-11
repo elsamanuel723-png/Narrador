@@ -6345,6 +6345,8 @@ let shield=false,adPlaying=0,invuln=0,paused=false,relock=false;
 let demoOn=false,demoFlag=false,demoI=0,demoF=0,demoSeq="";
 const TEST_UNLOCK_ALL=false;  // versão final: níveis trancados
 const LEVEL_COINS=10, LEVEL_PRICE=1000;
+/* v1 SEM compras com dinheiro real e SEM anúncios (ainda não ligados). Quando o RevenueCat e o AdMob estiverem prontos, muda para true. */
+const MONETIZATION=true;
 function unlockedMax(){
   let m=store.get("nm_max",null);
   if(m===null){m=store.get("nm_lv",0)||0;store.set("nm_max",m);}
@@ -6486,7 +6488,7 @@ function nextLevel(){
   if(mode==="campaign"){
     if(lv+1>=LEVELS.length){finish();return;}
     startLevel(lv+1);
-    if(!noAds&&lv>0&&lv%4===0){adPlaying=150;adReward=false;}
+    if(MONETIZATION&&!noAds&&lv>0&&lv%4===0){adPlaying=150;adReward=false;}
     return;
   }
   if(mode==="daily"){completeDaily();return;}
@@ -6780,6 +6782,8 @@ const SKIN_PRICE={shadow:[0,"coins"],armor:[30,"dia"],spider:[30,"dia"],craque10
 SKINS.forEach(sk=>{const pr=SKIN_PRICE[sk.id]||[100,"coins"];sk.price=pr[0];sk.cur=pr[1];});
 /* Cada personagem só pode ser comprada depois de chegares a um certo nível (nível 1-based). */
 const SKIN_LEVEL={canalizador:5,craque10:10,mumia:15,pedreiro:20,craque7:25,fantasma:30,craque11:35,militar:40,hacker:45,astronauta:50,armor:55,spider:60,mic:65,ritmo:70,magnata:75,visionario:80};
+/* v1: só moedas (4 por cada nível de desbloqueio). Com MONETIZATION=true voltam os preços em diamantes. */
+if(!MONETIZATION)SKINS.forEach(sk=>{if(sk.id==="shadow")return;sk.cur="coins";sk.price=4*(SKIN_LEVEL[sk.id]||5);});
 SKINS.sort((a,b)=>(SKIN_LEVEL[a.id]||0)-(SKIN_LEVEL[b.id]||0));
 function skinAvail(s){return skinsOwned.includes(s.id)||(SKIN_LEVEL[s.id]||0)<=unlockedMax()+1;}
 function getSkin(){return SKINS.find(s=>s.id===skin)||SKINS[0];}
@@ -7071,7 +7075,8 @@ function titleMenu(){
   mode="campaign";st="title";stopSpeak();inp.l=inp.r=false;
   const btns=walletBtns();
   btns[0].id="dia";btns[1].id="gold";
-  btns.push({id:"ads",t:"🚫 ADS",f:()=>openAds()});
+  if(MONETIZATION)btns.push({id:"ads",t:"🚫 ADS",f:()=>openAds()});
+  else btns.shift();   /* sem diamantes na v1: só as moedas */
   btns.push({id:"lang",t:"🌐 "+LANG_NAMES[lang],f:()=>openLang()});
   btns.push({id:"options",t:"⚙️",f:()=>openOptions()});
   const saved=TEST_UNLOCK_ALL?Math.min(LEVELS.length-1,store.get("nm_lv",0)||0):unlockedMax();
@@ -7103,12 +7108,14 @@ function cardHtml(cls,top,pic,sub,foot){
 }
 function openShop(tab){
   tab=tab||"skins";
+  if(!MONETIZATION)tab="skins";
   const btns=[];
   btns.push({id:"back",html:"❮",f:()=>titleMenu()});
   btns.push({id:"shoptitle",tag:"div",t:t("shopTitle")});
-  walletBtns().forEach(w=>{w.f=()=>{};btns.push(w);});
-  btns[btns.length-2].f=()=>openShop("dia");btns[btns.length-1].f=()=>openShop("gold");
-  [["skins","tabSkins"],["gold","tabGold"],["dia","tabDia"],["free","tabFree"]].forEach(([k,key])=>{
+  const wl=walletBtns();if(!MONETIZATION)wl.shift();
+  wl.forEach(w=>{w.f=()=>{};btns.push(w);});
+  if(MONETIZATION){btns[btns.length-2].f=()=>openShop("dia");btns[btns.length-1].f=()=>openShop("gold");}
+  if(MONETIZATION)[["skins","tabSkins"],["gold","tabGold"],["dia","tabDia"],["free","tabFree"]].forEach(([k,key])=>{
     btns.push({id:"tab-"+k,cls:"tab"+(tab===k?" on":""),t:t(key),f:()=>openShop(k)});
   });
   if(tab==="gold"){
@@ -7130,10 +7137,10 @@ function openShop(tab){
     SKINS.forEach(s=>{
       const owned=skinsOwned.includes(s.id),equipped=skin===s.id,name=skinName(s);
       const avail=skinAvail(s);
-      btns.push({id:"skin-"+s.id,cls:"item skincard"+(equipped?" equipped":"")+(avail?"":" skinlocked"),
+      btns.push({id:"skin-"+s.id,cls:"item skincard tier"+(1+Math.min(3,Math.floor(((SKIN_LEVEL[s.id]||5)-1)/20)))+(equipped?" equipped":"")+(avail?"":" skinlocked")+(!equipped&&!owned&&avail?" buyable":""),
         build:el=>{
           el.innerHTML=`<div class="top">${name}</div><div class="pic"></div><div class="sub">&nbsp;</div><div class="foot"></div>`;
-          const cv=document.createElement("canvas");cv.width=72;cv.height=72;cv.className="skinicon";
+          const cv=document.createElement("canvas");cv.width=144;cv.height=144;cv.className="skinicon";
           paintSkinIcon(cv,s);el.querySelector(".pic").appendChild(cv);
           el.querySelector(".foot").innerHTML=equipped?t("equipped"):owned?t("equip"):!avail?"🔒 "+t("skinLockedLevel",{n:SKIN_LEVEL[s.id]}):curIco(s.cur)+" "+fmt(s.price);
         },
@@ -7185,7 +7192,7 @@ function openOptions(backFn){
     {id:"sound",t:t("soundLabel",{state:soundOn?t("voiceOn"):t("voiceOff")}),f:()=>{soundOn=!soundOn;store.set("nm_sound",soundOn);again();}},
     {id:"vibration",t:t("vibrationLabel",{state:vibrationOn?t("voiceOn"):t("voiceOff")}),f:()=>{vibrationOn=!vibrationOn;store.set("nm_vibration",vibrationOn);again();}},
     {id:"narrator",t:t("narratorVoiceLabel",{state:voiceOn?t("voiceOn"):t("voiceOff")}),f:()=>{toggleVoice();again();}},
-    {id:"restore",t:t("shopRestore"),f:()=>restorePurchases()},
+    ...(MONETIZATION?[{id:"restore",t:t("shopRestore"),f:()=>restorePurchases()}]:[]),
     {id:"back",t:t("back"),f:backFn}
   ];
   showMenu(t("optionsTitle"),"",btns,{screen:"options"});
